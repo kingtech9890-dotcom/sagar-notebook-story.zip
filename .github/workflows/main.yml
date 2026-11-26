@@ -1,0 +1,57 @@
+
+name: Sagar Story Video
+
+on:
+  workflow_dispatch:
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Find and extract ZIP
+        run: |
+          ZIP_FILE=$(find . -type f -iname "*.zip" ! -path "./.git/*" | head -n 1)
+
+          if [ -z "$ZIP_FILE" ]; then
+            echo "ZIP file not found!"
+            exit 1
+          fi
+
+          mkdir -p "$RUNNER_TEMP/unpacked"
+          unzip -q "$ZIP_FILE" -d "$RUNNER_TEMP/unpacked"
+
+          PROJECT_DIR=$(find "$RUNNER_TEMP/unpacked" -name package.json -printf '%h\n' | head -n 1)
+
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "Remotion project not found!"
+            exit 1
+          fi
+
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+      - name: Install dependencies
+        run: |
+          cd "$PROJECT_DIR"
+          npm install
+
+      - name: Render video
+        run: |
+          cd "$PROJECT_DIR"
+          npm run render
+
+      - name: Upload video
+        uses: actions/upload-artifact@v4
+        with:
+          name: sagar-story-video
+          path: ${{ env.PROJECT_DIR }}/out/story.mp4
+          if-no-files-found: error
